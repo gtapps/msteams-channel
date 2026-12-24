@@ -23,7 +23,7 @@
 
 import { test, expect, describe, beforeAll, spyOn } from 'bun:test'
 import { createEntraTokenValidator } from '@microsoft/teams.apps/dist/middleware/auth/jwt-validator.js'
-import { ServiceTokenValidator } from '@microsoft/teams.apps/dist/middleware/auth/service-token-validator.js'
+import { InboundActivityTokenValidator } from '@microsoft/teams.apps/dist/middleware/auth/inbound-activity-token-validator.js'
 import type { ILogger } from '@microsoft/teams.common'
 import { exportSPKI, generateKeyPair, SignJWT } from 'jose'
 import { JwksClient, type SigningKey } from 'jwks-rsa'
@@ -79,7 +79,7 @@ beforeAll(async () => {
 })
 
 describe('inbound Bot Framework tokens', () => {
-  const validator = () => new ServiceTokenValidator(APP_ID, undefined, undefined, quiet)
+  const validator = () => new InboundActivityTokenValidator(APP_ID, undefined, undefined, quiet)
 
   test('a token whose audience is our app id is accepted', async () => {
     // The positive path: without this, every negative assertion below could

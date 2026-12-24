@@ -26,14 +26,6 @@ export type ConversationRef = {
   botId?: string
   botName?: string
   /**
-   * Channels only. Graph addresses a channel message as
-   * `/teams/{teamId}/channels/{channelId}/messages/...`, which the Bot
-   * Framework conversation id alone cannot produce — so capture both while the
-   * activity is in front of us.
-   */
-  teamId?: string
-  channelId?: string
-  /**
    * 1:1 chats only: the AAD object id on the other end, lowercased.
    *
    * The permission relay has to find "the DM belonging to this allowlisted
@@ -66,12 +58,6 @@ export class ConversationStore {
       serviceUrl: String(activity.serviceUrl ?? ''),
       botId: activity.recipient?.id ? String(activity.recipient.id) : undefined,
       botName: activity.recipient?.name ? String(activity.recipient.name) : undefined,
-      teamId: activity.channelData?.team?.aadGroupId
-        ? String(activity.channelData.team.aadGroupId)
-        : undefined,
-      channelId: activity.channelData?.teamsChannelId
-        ? String(activity.channelData.teamsChannelId)
-        : undefined,
       senderId:
         conversationType === 'personal' && activity.from?.aadObjectId
           ? normalizeSenderId(String(activity.from.aadObjectId))

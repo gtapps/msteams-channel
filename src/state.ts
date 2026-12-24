@@ -5,7 +5,7 @@
  * channel plugins use (`~/.claude/channels/<name>`), so this one sits beside
  * them. `MSTEAMS_STATE_DIR` relocates it for tests or a non-default install.
  *
- * The default must stay user scope. `.mcp.json` launches the server with
+ * The default must stay user scope. `plugin.json` launches the server with
  * `--cwd ${CLAUDE_PLUGIN_ROOT}`, so an in-process `pwd` resolves to the *plugin*
  * directory rather than the project, while the operator skills' shell runs in the
  * project. A fixed user-scope path is the only rule both sides can reach the same

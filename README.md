@@ -15,7 +15,7 @@ and edit messages. Replies land in the same conversation or channel thread.
 This is the Microsoft Teams counterpart to the official
 [Discord](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/discord)
 and [Telegram](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/telegram)
-channels, built on the [Microsoft Agents SDK][sdk]. Pairing, allowlists and the
+channels, built on the [Microsoft Teams SDK][sdk]. Pairing, allowlists and the
 permission relay work the same. There is no hosted relay or bot service: you run
 the plugin and its HTTPS ingress, and the bot registration stays in your
 Microsoft tenant.
@@ -29,6 +29,8 @@ Teams pushes messages to a webhook, so it must reach the machine running Claude 
   Cloudflare Tunnel, or Microsoft `devtunnel` for development.
 - **A Microsoft 365 organization you administer** and an **Azure subscription with the
   Owner role**. See [costs](SETUP.md#cost).
+- **The commercial or GCC cloud.** GCC High, DoD and Teams operated by 21Vianet are not
+  supported.
 - **[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli)**: the setup
   is CLI-first, with a few Microsoft 365 and Teams admin-center steps.
 - Permission to edit Claude Code **managed settings**.
@@ -86,8 +88,8 @@ with channels enabled:
 claude --channels plugin:msteams@msteams-channel
 ```
 
-Do not use `--dangerously-load-development-channels`: as of Claude Code v2.1.220 it
-does not register community channels. The managed-settings route above is required.
+You do not need `--dangerously-load-development-channels`: that flag is for testing a
+channel that is not on an allowlist.
 
 **5. Pair.**
 
@@ -120,7 +122,8 @@ chats are opt-in per conversation ID and mention-gated by default. Messages from
 tenants are refused outright.
 
 Adding the bot to a team or group chat installs a Teams app, so it needs an app
-package: `./teams-app/build.sh` builds one from your bot id. DMs need none of this.
+package: `./teams-app/build.sh` builds one from your bot id. Text in a DM needs none of
+this; files in a DM will from 1 March 2027.
 See [SETUP.md](SETUP.md#adding-the-bot-to-a-team-or-group-chat).
 
 ## Tools exposed to the assistant
@@ -130,7 +133,7 @@ See [SETUP.md](SETUP.md#adding-the-bot-to-a-team-or-group-chat).
 | `reply`               | Reply to a DM, channel, group chat or channel thread. Auto-chunks long text; attaches files.                     |
 | `edit_message`        | Replace the text of a message the bot previously sent. Useful for "working…" → result updates.                   |
 | `download_attachment` | Download a non-image inbound attachment into the local inbox.                                                    |
-| `react`               | Returns an explanatory error: Teams reactions need a signed-in user. See [docs/REACTIONS.md](docs/REACTIONS.md). |
+| `react`               | Add an emoji reaction to a message, as the bot. See [docs/REACTIONS.md](docs/REACTIONS.md).                      |
 
 Proactive sends need no running session:
 
@@ -144,7 +147,7 @@ bun send.ts --conversation <id> --files ./report.pdf
 
 | Capability         |            Teams            |  Discord   |  Telegram  |
 | ------------------ | :-------------------------: | :--------: | :--------: |
-| Reactions          | ❌ [why](docs/REACTIONS.md) |     ✅     |     ✅     |
+| Reactions          | ✅ [how](docs/REACTIONS.md) |     ✅     |     ✅     |
 | Typing indicator   |             ❌              |     ✅     |     ✅     |
 | Outbound files     |       ✅ [how](#attachments)       |     ✅     |     ✅     |
 | Permission prompts |   `y <code>` / `n <code>`   | ✅ buttons | ✅ buttons |
@@ -157,7 +160,13 @@ Unchecked capabilities are unavailable today, not roadmap commitments.
 Inbound images are downloaded automatically to `<state dir>/inbox/`; other file types
 are listed in the notification and fetched on demand with `download_attachment`.
 That includes screenshots pasted straight into the message box (DMs and group chats),
-not only files attached with the paperclip.
+not only files attached with the paperclip. Teams does not give bots documents attached
+in channels or group chats, only pasted images.
+
+> **Files in DMs need a certificate from 1 March 2027.** Microsoft stops accepting file
+> transfers without one on that date, in both directions. Text, pasted images, images
+> under 4MB sent by Claude, and files in channels and group chats are not affected. See
+> [SETUP.md](SETUP.md#certificate-for-dm-files).
 
 Outbound, Teams has no single "send a file" call, so each file takes one of three
 routes. Claude just passes paths to `reply`; the routing is automatic.
@@ -207,6 +216,9 @@ the HTTPS edge; the plugin binds localhost by default.
 | `MSTEAMS_WEBHOOK_PORT` | `3978`          | One port per bot.                             |
 | `MSTEAMS_WEBHOOK_PATH` | `/api/messages` | Must match the bot's messaging endpoint.      |
 | `MSTEAMS_WEBHOOK_HOST` | `127.0.0.1`     | Use `0.0.0.0` in Docker and publish the port. |
+| `MSTEAMS_ACCESS_MODE`  | unset           | `static` reads access once at boot. See [ACCESS.md](ACCESS.md#config-file). |
+| `MSTEAMS_CERTIFICATE_PATH` | unset       | Certificate for [files in DMs](SETUP.md#certificate-for-dm-files). |
+| `MSTEAMS_SHAREPOINT_SITE_ID` | unset     | Site for [files in channels and group chats](SETUP.md#file-sending-to-channels-and-group-chats). |
 
 ### State directory
 
@@ -230,12 +242,14 @@ listener. Running a second project needs its own bot registration end to end; se
 - AAD object IDs grant access; display names never do.
 - Every outbound send requires a conversation the inbound gate already accepted _and_
   that is still allowed; revocation stops both directions immediately.
-- Permission requests go only to allowlisted DMs and use one-shot verdicts. The relay
-  needs `--permission-mode default`; auto mode never asks.
+- Permission requests go only to allowlisted DMs and use one-shot verdicts. Each one
+  shows the start and end of the command or input, so that text reaches Teams. The relay
+  needs `--permission-mode default`; auto mode, the default since v2.1.284, never asks.
 - Outbound files add one egress path: uploads go only to Microsoft hosts (allowlisted,
   HTTPS, refusing redirects, and rejecting any host that resolves to a private address)
   or to the SharePoint site you configured. The upload URL Teams hands back is treated
   as a credential: held in memory, never logged, never written to disk.
+- The token for a DM file is sent only to SharePoint, for that file's own host.
 - Files the channel itself stores (credentials, conversation references, pending
   snapshots) can never be sent back out; the inbox is the one exception, since that is
   where inbound downloads land.

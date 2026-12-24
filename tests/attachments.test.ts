@@ -205,12 +205,26 @@ describe('pasted images', () => {
     })
   })
 
-  test('a paperclip file never gets the bot token', async () => {
-    await withFetch(async calls => {
-      const handles = new AttachmentHandles(async () => 'BOT_TOKEN')
-      await handles.download(handles.register(ATTACHMENT)[0].id, inbox)
-      expect(calls[0].auth).toBeUndefined()
+  test('a paperclip file gets a token for its own host, never the bot token', async () => {
+    const onSharePoint = structuredClone(ATTACHMENT)
+    const file = onSharePoint.attachments.find((a: any) => a.contentType === TEAMS_FILE_DOWNLOAD_INFO)
+    file.content.downloadUrl = "https://contoso-my.sharepoint.com/personal/x/a.jpg?u='x'"
+    const calls: { url: string; auth?: string }[] = []
+    const handles = new AttachmentHandles(async () => 'BOT_TOKEN', {
+      getToken: async scope => `TOKEN for ${scope}`,
+      fetchFn: (async (url: string, init: RequestInit) => {
+        calls.push({ url, auth: (init.headers as Record<string, string>).Authorization })
+        return new Response(new Uint8Array([1]))
+      }) as unknown as typeof fetch,
     })
+
+    await handles.download(handles.register(onSharePoint)[0].id, inbox)
+    await handles.download(handles.register(ATTACHMENT)[0].id, inbox)
+
+    expect(calls).toEqual([
+      { url: file.content.downloadUrl, auth: 'Bearer TOKEN for https://contoso-my.sharepoint.com/.default' },
+      { url: expect.any(String), auth: undefined }, // the fixture's host is not SharePoint
+    ])
   })
 
   test('without a token source a pasted image fails cleanly', async () => {

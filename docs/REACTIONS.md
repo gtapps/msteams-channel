@@ -1,24 +1,22 @@
 # Reactions
 
-Reactions are unavailable with this plugin's current authentication. The bot
-runs unattended as an application, while Microsoft Graph requires a signed-in
-user to add or remove a Teams reaction.
+Claude can add a reaction to a message with the `react` tool. The reaction
+appears as the bot. It accepts the six classic Teams reactions: `like`, `heart`,
+`laugh`, `surprised`, `sad` and `angry`.
 
-The `react` tool remains visible so the limitation is explicit. It returns a
-clear error and does not affect replies, edits, attachments or proactive sends.
+This uses the Teams bot API, which Microsoft
+[released for agents on 10 July 2026](https://learn.microsoft.com/en-us/microsoftteams/platform/agents-in-teams/agent-reactions).
+It needs no extra permission, sign-in or manifest change.
 
-## What will not fix it
+## Limits
 
-- Adding Microsoft Graph application permissions
-- Adding resource-specific consent to the Teams manifest
-- Granting `ChatMessage.ReadWrite.All`
-- Switching from the beta Graph endpoint to v1.0
+- Teams allows two reaction changes per second across all of the bot's
+  conversations.
+- The tool only adds reactions. It does not remove them.
+- Reactions people add to the bot's messages are not forwarded to Claude.
 
-Microsoft's
-[`setReaction` documentation](https://learn.microsoft.com/en-us/graph/api/chatmessage-setreaction?view=graph-rest-beta)
-lists delegated permissions for chats and channels and does not support
-application permissions.
+## Why older versions could not
 
-Supporting reactions would require a separate browser sign-in and delegated
-token flow. Reactions would then appear as the signed-in person, not as the bot.
-That authentication model is not implemented.
+Up to 0.0.2 this plugin used Microsoft Graph's
+[`setReaction`](https://learn.microsoft.com/en-us/graph/api/chatmessage-setreaction),
+which needs a signed-in user and always refused the bot with a `412`.
