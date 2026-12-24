@@ -95,7 +95,8 @@ The `/msteams:access` skill (a separate process) mutates `access.json` and drops
   certificate for DM files is the one exception in form: `.env` holds its path.
 - **Inbound attachment `downloadUrl`s are credentials** (live OneDrive `tempauth=` tokens).
   They stay in memory in `src/attachments.ts`, keyed by opaque handle; never log them, never
-  put them in an error message, never persist them.
+  put them in an error message, never persist them. The one exception is the ingress queue, which
+  holds the raw activity until dispatch finishes, so a crash can leave a URL on disk until replay.
 - **A consent invoke's `uploadInfo.uploadUrl` is the same class of credential.** It is a
   pre-authorized upload session. `fileConsent/invoke` therefore never enters the ingress queue
   (which persists raw activities verbatim), is never logged, and never reaches Claude. `fetch`

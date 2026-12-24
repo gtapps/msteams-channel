@@ -156,6 +156,8 @@ describe('fetchExact', () => {
       const port = req.headers.host!.split(':')[1]
       if (req.url === '/away') return void res.writeHead(302, { location: `https://127.0.0.1:${port}/there?a='b'` }).end()
       if (req.url === '/same') return void res.writeHead(302, { location: "/there?a='b'" }).end()
+      const relative = /^\/dir\/from\?to=(.+)$/.exec(req.url!)?.[1]
+      if (relative) return void res.writeHead(302, { location: decodeURIComponent(relative) }).end()
       if (req.url === '/loop') return void res.writeHead(302, { location: '/loop' }).end()
       if (req.url === '/plain') return void res.writeHead(302, { location: 'http://127.0.0.1/x' }).end()
       if (req.url === '/empty') return void res.writeHead(204).end()
@@ -200,6 +202,21 @@ describe('fetchExact', () => {
     await get('/same', { headers: { Authorization: 'Bearer T' } })
     expect(seen.map(s => s.auth)).toEqual(['Bearer T', 'Bearer T'])
     expect(seen[1].url).toBe("/there?a='b'")
+  })
+
+  test('a redirect keeps its query byte for byte, whatever form it takes', async () => {
+    const host = new URL(base).host
+    for (const [location, expected] of [
+      [`${base}/there?a='b'`, "/there?a='b'"],
+      [`//${host}/there?a='b'`, "/there?a='b'"],
+      ["/there?a='b'&c=%27", "/there?a='b'&c=%27"],
+      ["next?a='b'", "/dir/next?a='b'"],
+      ["../up?a='b'", "/up?a='b'"],
+      ["?a='b'", "/dir/from?a='b'"],
+    ] as const) {
+      await get(`/dir/from?to=${encodeURIComponent(location)}`)
+      expect(seen[1]?.url).toBe(expected)
+    }
   })
 
   test('redirects are bounded, never leave https, and can be refused', async () => {

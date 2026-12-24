@@ -126,12 +126,9 @@ export const fetchExact = (async (input: string, init: RequestInit = {}) => {
 
     await res.body?.cancel().catch(() => {})
     if (init.redirect === 'error' || hop === MAX_REDIRECTS) throw new Error('unexpected redirect')
-    // new URL() rewrites `'` too, so only the forms that need resolving go through it.
-    const next = /^https:\/\//i.test(location)
-      ? location
-      : /^\/(?!\/)/.test(location)
-        ? new URL(url).origin + location
-        : new URL(location, url).href
+    // new URL() rewrites `'` in a query too, so only the part before it is resolved.
+    const path = location.split('?', 1)[0]!
+    const next = new URL(path, url.split('?', 1)[0]).href + location.slice(path.length)
     // Storage answers with a redirect to the host holding the bytes, which is
     // not the audience of this token.
     if (new URL(next).host !== new URL(url).host) delete headers.Authorization

@@ -52,7 +52,7 @@ output did. Never write to stdout: it carries the MCP protocol.
    [`CLAUDE.md`](CLAUDE.md). Most of them are one-line rules that no test can
    catch: credentials never in argv, threading on `extractThreadId()` rather
    than `activity.id`, nothing registered before the gate, attachment
-   `downloadUrl`s never logged or persisted.
+   `downloadUrl`s never logged, or persisted outside the ingress queue.
 4. If you touched the inbound pipeline, an outbound tool, `send.ts`, the SDK
    pin, or the MCP `instructions` string, say so in the PR. Those changes are
    not fully covered by `bun test` and require maintainer-run live tenant
