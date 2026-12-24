@@ -36,7 +36,12 @@ import {
   pruneExpired,
   takeApprovals,
 } from './src/access.js'
-import { parseVerdict, PendingPermissions, permissionPrompt } from './src/permissions.js'
+import {
+  parseVerdict,
+  PendingPermissions,
+  permissionPrompt,
+  permissionRecipients,
+} from './src/permissions.js'
 import { normalize } from './src/normalize.js'
 import { AttachmentHandles } from './src/attachments.js'
 import { loadEnvFile } from './src/env.js'
@@ -180,8 +185,6 @@ mcp.setNotificationHandler(
     const { request_id, tool_name, description, input_preview } = params
     pendingPermissions.add(request_id, tool_name)
 
-    const access = loadAccess()
-    const allowed = new Set(access.allowFrom.map(id => normalizeSenderId(id)))
     const text = permissionPrompt({
       requestId: request_id,
       toolName: tool_name,
@@ -189,10 +192,7 @@ mcp.setNotificationHandler(
       inputPreview: input_preview,
     })
 
-    const targets = conversations
-      .list()
-      .filter(ref => ref.conversationType === 'personal' && ref.senderId)
-      .filter(ref => allowed.has(ref.senderId!))
+    const targets = permissionRecipients(conversations.list(), loadAccess())
 
     // Logged because a relay with no targets is silent on both sides: Claude
     // waits on a verdict nobody was asked for. It happens when allowFrom is set
@@ -618,7 +618,7 @@ async function dispatch(activity: Record<string, any>): Promise<void> {
   // is voting on a pending permission request, not chatting — emit the
   // structured event and stop, so the verdict never reaches the session as
   // text. Placed after the gate so an unapproved sender can never vote.
-  const parsed = parseVerdict(String(activity.text ?? ''))
+  const parsed = parseVerdict(String(activity.text ?? ''), conversationType)
   if (parsed) {
     // take() is the one-shot gate: a duplicate redelivery or a second identical
     // reply cannot emit a second verdict for the same request.

@@ -24,6 +24,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **permissions: approvals only in DMs:** a group chat or channel can no longer answer a permission
+  request, and none are sent while access is `disabled`.
 - **plugin: opening this repository in Claude Code** no longer tries to start a broken `msteams`
   server.
 

@@ -108,8 +108,8 @@ Teams as is.
 Answer in the DM:
 
 ```
-y 7f3ab      allow
-n 7f3ab      deny
+y qmxkd      allow
+n qmxkd      deny
 ```
 
 Codes are five letters (`l` excluded so it cannot be misread as `1`), case

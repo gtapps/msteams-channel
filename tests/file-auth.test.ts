@@ -155,7 +155,7 @@ describe('fetchExact', () => {
       seen.push({ method: req.method, url: req.url, host: req.headers.host, auth: req.headers.authorization, body })
       const port = req.headers.host!.split(':')[1]
       if (req.url === '/away') return void res.writeHead(302, { location: `https://127.0.0.1:${port}/there?a='b'` }).end()
-      if (req.url === '/same') return void res.writeHead(302, { location: '/there' }).end()
+      if (req.url === '/same') return void res.writeHead(302, { location: "/there?a='b'" }).end()
       if (req.url === '/loop') return void res.writeHead(302, { location: '/loop' }).end()
       if (req.url === '/plain') return void res.writeHead(302, { location: 'http://127.0.0.1/x' }).end()
       if (req.url === '/empty') return void res.writeHead(204).end()
@@ -199,6 +199,7 @@ describe('fetchExact', () => {
   test('the token does follow a redirect on the same host', async () => {
     await get('/same', { headers: { Authorization: 'Bearer T' } })
     expect(seen.map(s => s.auth)).toEqual(['Bearer T', 'Bearer T'])
+    expect(seen[1].url).toBe("/there?a='b'")
   })
 
   test('redirects are bounded, never leave https, and can be refused', async () => {

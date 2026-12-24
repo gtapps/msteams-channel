@@ -183,6 +183,20 @@ chmod 600 "$STATE/.env"
 PW=""
 ```
 
+Then the resource group and the bot, using the tunnel URL from step 3:
+
+```bash
+az group create -n rg-msteams-channel -l westeurope
+az bot create \
+  --resource-group rg-msteams-channel \
+  --name <globally-unique-bot-name> \
+  --app-type SingleTenant \
+  --appid "$APPID" \
+  --tenant-id "$TENANT_ID" \
+  --sku F0 \
+  --endpoint "https://<tunnel-host>/api/messages"
+```
+
 ### Certificate for DM files
 
 Needed to send and receive files in DMs from **1 March 2027**. Microsoft then
@@ -215,20 +229,6 @@ names it before that date. Run `./teams-app/build.sh` then and upload the result
 as in [Adding the bot to a team or group chat](#adding-the-bot-to-a-team-or-group-chat).
 Everyone who exchanges files with the bot needs the app installed, including people
 who only use the direct link.
-
-Then the resource group and the bot, using the tunnel URL from step 3:
-
-```bash
-az group create -n rg-msteams-channel -l westeurope
-az bot create \
-  --resource-group rg-msteams-channel \
-  --name <globally-unique-bot-name> \
-  --app-type SingleTenant \
-  --appid "$APPID" \
-  --tenant-id "$TENANT_ID" \
-  --sku F0 \
-  --endpoint "https://<tunnel-host>/api/messages"
-```
 
 ## Step 5: Enable the Teams channel
 

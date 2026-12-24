@@ -6,6 +6,8 @@
  * without a live tenant.
  */
 
+import { outboundAllowed, type Access, type ConversationType, type OutboundTarget } from './gate.js'
+
 /**
  * From the same spec the official plugins inline (anthropics/claude-cli-internal
  * `src/services/mcp/channelPermissions.ts`): five lowercase letters with 'l'
@@ -20,14 +22,25 @@ export const PERMISSION_REPLY_RE = /^\s*(y|yes|n|no)\s+([a-km-z]{5})\s*$/i
 
 export type Verdict = { requestId: string; behavior: 'allow' | 'deny' }
 
-/** Parse a message as a permission verdict, or undefined if it is just chat. */
-export function parseVerdict(text: string): Verdict | undefined {
+/**
+ * Parse a message as a permission verdict, or undefined if it is just chat.
+ *
+ * Only a DM can carry one: an opted-in group or channel may admit anyone in it,
+ * and it is never sent the prompt.
+ */
+export function parseVerdict(text: string, conversationType: ConversationType): Verdict | undefined {
+  if (conversationType !== 'personal') return undefined
   const m = PERMISSION_REPLY_RE.exec(text)
   if (!m) return undefined
   return {
     requestId: m[2]!.toLowerCase(),
     behavior: m[1]!.toLowerCase().startsWith('y') ? 'allow' : 'deny',
   }
+}
+
+/** The DMs a permission request goes to: those the bot may write to right now. */
+export function permissionRecipients<T extends OutboundTarget>(refs: T[], access: Access): T[] {
+  return refs.filter(ref => ref.conversationType === 'personal' && outboundAllowed(ref, access).allowed)
 }
 
 const DESCRIPTION_CHARS = 200
