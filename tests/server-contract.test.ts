@@ -65,7 +65,7 @@ beforeAll(async () => {
   reader = proc.stdout.getReader()
 
   initialize = await request('initialize', {
-    protocolVersion: '2024-11-05',
+    protocolVersion: '2026-07-28', // what Claude Code offers
     capabilities: {},
     clientInfo: { name: 'contract-test', version: '1' },
   })
@@ -85,6 +85,12 @@ describe('channel registration', () => {
     // never delivers anything and the failure is completely silent.
     expect(initialize.capabilities.experimental).toHaveProperty('claude/channel')
     expect(initialize.capabilities.experimental).toHaveProperty('claude/channel/permission')
+  })
+
+  test('it negotiates a protocol revision that channels support', () => {
+    // Claude Code does not register a server on 2026-07-28 as a channel. An MCP
+    // SDK bump that adds that revision would silence the channel with no error.
+    expect(initialize.protocolVersion).toBe('2025-11-25')
   })
 
   test('the server serves MCP even with no credentials', () => {

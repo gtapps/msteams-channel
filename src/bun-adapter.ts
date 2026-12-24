@@ -1,5 +1,5 @@
 /**
- * Bun-native HTTP adapter for the Microsoft Agents SDK.
+ * Bun-native HTTP adapter for the Microsoft Teams SDK.
  *
  * `IHttpServerAdapter` is framework-agnostic — the SDK hands us a pure
  * `({body, headers}) => {status, body}` handler and keeps all Teams protocol

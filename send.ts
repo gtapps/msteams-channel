@@ -41,8 +41,9 @@ import { outboundAllowed } from './src/gate.js'
 import { readAccess } from './src/access.js'
 import { stateDir } from './src/state.js'
 import { PendingUploadStore } from './src/pending-uploads.js'
-import { planOutboundFiles, deliverOutbound, describeFailure } from './src/outbound.js'
+import { planOutboundFiles, deliverOutbound, describeFailure, postTo } from './src/outbound.js'
 import { graphTokenGetter } from './src/sharepoint.js'
+import { sdkLogger } from './src/sdk-logger.js'
 
 const STATE_DIR = stateDir()
 
@@ -157,7 +158,7 @@ const plan = (() => {
   }
 })()
 
-const app = new App({ clientId: APP_ID, clientSecret: APP_PASSWORD, tenantId: TENANT_ID })
+const app = new App({ clientId: APP_ID, clientSecret: APP_PASSWORD, tenantId: TENANT_ID, logger: sdkLogger })
 const threadId = idFlag('thread')
 
 // Shared with the running server, which is what receives the Accept and
@@ -169,10 +170,7 @@ const result = await deliverOutbound({
   text,
   plan,
   conversationId: ref.conversationId,
-  post: activity =>
-    threadId
-      ? app.reply(ref.conversationId, threadId, activity as any)
-      : app.send(ref.conversationId, activity as any),
+  post: postTo(app, ref.conversationId, threadId),
   pending: new PendingUploadStore(pendingDir),
   sharepoint: SHAREPOINT_SITE_ID
     ? {

@@ -15,6 +15,7 @@
  * OneDrive, valid about an hour. It must never reach a log, an error message,
  * the notification meta, or disk. That is why the handle Claude receives is an
  * opaque id and the URL stays in memory, in this module, keyed by that id.
+ * From 2027-03-01 the URL needs a bearer token as well: see `file-auth.ts`.
  *
  * Not `src/attach.ts`: that one builds OUTBOUND attachments to send. This one
  * only classifies and fetches what arrived.
@@ -23,6 +24,7 @@
 import { writeFileSync } from 'fs'
 import { join, extname } from 'path'
 import { createHash } from 'crypto'
+import { fetchExact, fileAuthHeaders, type FileTokenGetter } from './file-auth.js'
 
 /** A genuine file sent by a user, as opposed to the rendered message body. */
 export const TEAMS_FILE_DOWNLOAD_INFO = 'application/vnd.microsoft.teams.file.download.info'
@@ -120,8 +122,18 @@ function kindOf(fileType: string | undefined, name: string | undefined): 'image'
 export class AttachmentHandles {
   private readonly handles = new Map<string, Handle>()
 
-  /** Yields the bot's Bot Framework token; only pasted images need it. */
-  constructor(private readonly getBotToken?: () => Promise<string>) {}
+  /**
+   * `getBotToken` yields the bot's Bot Framework token; only pasted images need
+   * it. `files` is for paperclip files: their SharePoint token, and the fetch.
+   */
+  constructor(
+    private readonly getBotToken?: () => Promise<string>,
+    private readonly files: {
+      getToken?: FileTokenGetter
+      log?: (line: string) => void
+      fetchFn?: typeof fetch
+    } = {},
+  ) {}
 
   /** Register the files on an activity and return what the model may see. */
   register(activity: Record<string, any>, now = Date.now()): InboundAttachment[] {
@@ -179,25 +191,33 @@ export class AttachmentHandles {
       )
     }
 
-    const headers: Record<string, string> = {}
+    let headers: Record<string, string> = {}
     if (handle.botAuth) {
       if (!this.getBotToken) throw new Error('attachment download failed: no bot credentials for a pasted image')
       headers.Authorization = `Bearer ${await this.getBotToken()}`
+    } else {
+      headers = await fileAuthHeaders({ url: handle.url, getToken: this.files.getToken, log: this.files.log })
     }
 
     let res: Response
     try {
-      res = await fetch(handle.url, { headers })
+      res = await (handle.botAuth ? fetch : (this.files.fetchFn ?? fetchExact))(handle.url, { headers })
     } catch {
       throw new Error('attachment download failed: the file could not be reached')
     }
-    if (!res.ok) throw new Error(`attachment download failed: HTTP ${res.status}`)
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {})
+      throw new Error(`attachment download failed: HTTP ${res.status}`)
+    }
 
     const tooLarge = () =>
       new Error(`attachment is larger than the ${MAX_DOWNLOAD_BYTES / 1024 / 1024}MB limit`)
 
     const declared = Number(res.headers.get('content-length') ?? '0')
-    if (declared > MAX_DOWNLOAD_BYTES) throw tooLarge()
+    if (declared > MAX_DOWNLOAD_BYTES) {
+      await res.body?.cancel().catch(() => {})
+      throw tooLarge()
+    }
 
     // content-length is a claim, not a fact, and the sender chooses what the
     // download URL points at — so cap what we actually read rather than
@@ -216,6 +236,8 @@ export class AttachmentHandles {
         chunks.push(value)
       }
     } finally {
+      // Closes the connection when the cap stopped us; a no-op after a full read.
+      await reader.cancel().catch(() => {})
       reader.releaseLock()
     }
     const bytes = Buffer.concat(chunks)

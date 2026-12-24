@@ -22,14 +22,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
         with:
           # Pinned rather than 'latest': the runtime is part of what this plugin
           # asserts about itself (Bun serves the webhook via src/bun-adapter.ts),
           # so a runtime bump should be a visible commit, not a silent CI change.
-          bun-version: 1.3.14
+          bun-version: 1.5.0
 
       - name: Install
         run: bun install --frozen-lockfile

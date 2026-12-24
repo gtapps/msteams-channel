@@ -13,7 +13,7 @@ Bun must be on `PATH`. Install from [bun.sh](https://bun.sh).
 
 ```bash
 bun install          # full install, including devDependencies
-bun test             # 394 tests, ~14s; no tenant, no network
+bun test             # no tenant, no network
 bun run typecheck    # tsc --noEmit; must pass before committing
 ```
 
@@ -40,9 +40,9 @@ The corollary matters when adding a dependency: **anything imported by
 every user's first launch. `jose` and `jwks-rsa` are devDeps because only
 `tests/auth-coverage.test.ts` imports them; keep it that way.
 
-stderr is the only log, and only startup output reaches
-`~/.claude/debug/<session-id>.txt`; mid-session writes go nowhere. Treat stderr
-logging as a dev aid for standalone runs, not something to point an operator at.
+stderr is the only log. Under `claude --debug` it reaches
+`~/.claude/debug/<session-id>.txt`; before Claude Code v2.1.353 only the startup
+output did. Never write to stdout: it carries the MCP protocol.
 
 ## Before you open a PR
 
@@ -80,7 +80,7 @@ logging as a dev aid for standalone runs, not something to point an operator at.
 `.env`, anything from `~/.claude/channels/msteams/`, a real tenant id, an AAD
 object id, a conversation id, or an attachment `downloadUrl`. Stage files by
 name rather than `git add -A`; this repo *is* its own distribution channel, so
-a mistake on `main` is live for users immediately.
+a mistake on `main` reaches every new install immediately.
 
 ## Releasing (maintainers)
 

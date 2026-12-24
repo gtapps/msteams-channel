@@ -45,7 +45,7 @@ Anything that breaks one of these properties:
   allowlisted, from a group chat, for a request id that was never issued, or a
   second time for a one-shot id.
 - **Credential handling.** Any path that puts an app password, a tenant
-  secret, or an inbound attachment's `downloadUrl` (a live OneDrive bearer
+  secret, a certificate key, or an inbound attachment's `downloadUrl` (a live OneDrive bearer
   token) into argv, a log line, an error message, a notification, or a file on
   disk.
 - **Access mutation from untrusted input.** Any route by which a Teams
@@ -67,8 +67,6 @@ channel.
 These are documented behaviors. Reporting them privately is fine, but they
 will be closed as working-as-designed:
 
-- **Reactions always fail with 412.** Graph exposes no application-only
-  permission for `setReaction`. Evidence: [`docs/REACTIONS.md`](docs/REACTIONS.md).
 - **Refusals are silent toward Teams.** Telling a stranger why they were
   refused confirms the bot exists and leaks policy. The pairing code is the
   one deliberate exception.
@@ -88,8 +86,8 @@ will be closed as working-as-designed:
   vulnerability.
 - **Findings in `@microsoft/teams.apps` / `@microsoft/teams.api` or in Entra
   itself.** Report those to [MSRC](https://msrc.microsoft.com/report). If the
-  SDK ships a fix, this plugin's pin bump is a normal release; tell us too so
-  the pin moves promptly.
+  SDK ships a fix, updating it here is a normal release; tell us too so
+  that happens promptly.
 
 ## Supported versions
 

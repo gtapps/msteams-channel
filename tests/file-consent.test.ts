@@ -225,6 +225,37 @@ describe('uploadToConsentUrl', () => {
     expect(seen?.init.redirect).toBe('error')
   })
 
+  test('the PUT carries a token for the upload host', async () => {
+    let auth: string | undefined
+    await uploadToConsentUrl({
+      url: UPLOAD_URL,
+      bytes: Buffer.from('hello'),
+      contentType: 'application/pdf',
+      getToken: async scope => `TOKEN for ${scope}`,
+      resolveFn: publicDns,
+      fetchFn: (async (_url: string, init: any) => {
+        auth = init.headers.Authorization
+        return new Response(null, { status: 201 })
+      }) as unknown as typeof fetch,
+    })
+
+    expect(auth).toBe('Bearer TOKEN for https://contoso.sharepoint.com/.default')
+  })
+
+  test('no token is requested for a host outside the upload allowlist', async () => {
+    let asked = false
+    await rejection(
+      uploadToConsentUrl({
+        url: 'https://evil.example/upload',
+        bytes: Buffer.from('hello'),
+        contentType: 'application/pdf',
+        getToken: async () => ((asked = true), 'TOKEN'),
+        resolveFn: publicDns,
+      }),
+    )
+    expect(asked).toBe(false)
+  })
+
   test('a failed PUT reports the status and nothing else', async () => {
     const err = await rejection(
       uploadToConsentUrl({

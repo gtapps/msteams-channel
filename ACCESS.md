@@ -59,18 +59,20 @@ contains the conversation ID URL-encoded: `19%3A...%40thread.tacv2` decodes to
 `19:...@thread.tacv2`.
 
 **Group chats have no shareable link**, so their IDs are not obtainable from
-the Teams UI. The one place a group chat's ID surfaces is the server's own
-stderr, where a refused inbound is logged with it, and mid-session stderr from
-an MCP server never reaches `~/.claude/debug/`. Run the server standalone once:
+the Teams UI. The server logs the ID when it refuses a message. Start the session
+with `--debug`, @-mention the bot in the group chat, then look in the debug log:
+
+```bash
+grep "refused inbound" ~/.claude/debug/<session-id>.txt
+```
 
 ```
-bun server.ts          # in its own terminal, with the tunnel pointed at it
-                       # then send one message in the group chat
 msteams channel: refused inbound (conversation_not_opted_in) conversation=19:...@thread.v2 type=groupChat
 ```
 
-Then `/msteams:access group add <that id>`. If that is too awkward, prefer a
-channel: channels have Copy link.
+Then `/msteams:access group add <that id>`. This needs Claude Code v2.1.353 or
+later. On an older version, stop the session and run `bun server.ts` in a terminal
+instead: it prints the same line.
 
 **An empty per-conversation `allowFrom` means anyone in that conversation can
 talk to the bot.** That is deliberate and matches discord and telegram: opting
@@ -98,6 +100,11 @@ When Claude Code needs permission for a tool call, the request is relayed to
 a channel member only cleared the channel's opt-in, and letting a room vote on
 a permission prompt would hand your session's authority to whoever is in it.
 
+The message shows the tool, Claude's description of the call, and the command or
+input. A long input is shortened in the middle and says how much is missing. Claude
+Code masks credentials it recognizes, but anything else in a command is sent to
+Teams as is.
+
 Answer in the DM:
 
 ```
@@ -109,7 +116,8 @@ Codes are five letters (`l` excluded so it cannot be misread as `1`), case
 does not matter. A bare "yes" is treated as conversation, not a verdict. Each
 request can be answered once; a repeated answer does nothing.
 
-**Auto mode never asks, so the relay never fires there.** The relay works only
+**Auto mode never asks, so the relay never fires there.** Sessions start in auto
+mode by default since v2.1.284. The relay works only
 in a permission mode that actually asks: if you rely on approving from Teams,
 start the session with `--permission-mode default`. Auto mode's classifier also
 judges outbound replies (shell output leaving for an external chat can be

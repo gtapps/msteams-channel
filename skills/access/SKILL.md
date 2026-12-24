@@ -190,11 +190,11 @@ Read, set the key, write, confirm.
   but a consistent file is easier for the operator to read.
 - Group-chat conversation ids are **not obtainable from the Teams UI** — group
   chats have no shareable link. Channels do (`⋯` → Copy link). If the user wants
-  a *group chat* opted in, the id appears only in the server's stderr on a
-  refused inbound, and mid-session MCP stderr does not reach
-  `~/.claude/debug/` — so tell them to run `bun server.ts` standalone, send one
-  message in that chat, and read the `refused inbound (...) conversation=` line.
-  Do not tell them to check a debug log; there will be nothing in it.
+  a *group chat* opted in, the id appears only in the server's log on a refused
+  inbound. Tell them to start the session with `--debug`, @-mention the bot in
+  that chat, and read the `refused inbound (...) conversation=` line in
+  `~/.claude/debug/<session-id>.txt`. Before Claude Code v2.1.353 that log held
+  only startup output, so there they run `bun server.ts` standalone instead.
 - Pairing always requires the code. If the user says "approve the pairing"
   without one, list the pending entries and ask which. Don't auto-pick even when
   there is exactly one — a stranger can seed a single pending entry just by

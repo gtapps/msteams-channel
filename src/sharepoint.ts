@@ -314,9 +314,6 @@ export async function publishFileToConversation(p: {
 
 /**
  * Turn a Graph failure into something the operator can act on.
- *
- * Deliberately not `describeGraphFailure` from graph.ts: that one's copy is
- * about reactions being impossible, which would be actively misleading here.
  */
 export function describeSharePointFailure(err: unknown): string {
   const status = (err as { status?: number })?.status

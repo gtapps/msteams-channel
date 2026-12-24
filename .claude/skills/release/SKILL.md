@@ -8,13 +8,13 @@ Cut a release of the `msteams` channel plugin. This repo **is its own marketplac
 the plugin lives at the repo root and `.claude-plugin/marketplace.json` points at
 `./`, so users install it straight from GitHub with
 `/plugin marketplace add gtapps/msteams-channel`. There is no registry and no
-build artifact — **the git tag plus the pushed commit *are* the release**, and a
-user's `/plugin update` pulls whatever `main` says.
+build artifact: **the git tag plus the pushed commit *are* the release**.
 
 That has one consequence worth internalizing before you start: **an unreleased
-commit on `main` is already live** for anyone who runs `/plugin marketplace update`.
-The tag is a marker for humans and for `version`-gated updates, not a gate on
-distribution. So `main` must never carry a state you would not ship.
+commit on `main` is already live for every new install.** Existing installs keep
+their copy until `version` changes, so a fix without a bump never reaches them. The
+tag is a marker for humans, not a gate on distribution. So `main` must never carry
+a state you would not ship.
 
 ## Usage
 
@@ -49,7 +49,7 @@ distribution channel is live for users the moment it lands on `main`.
 ```bash
 bun install --frozen-lockfile     # lockfile must be current, not "fixable"
 bun run typecheck                 # tsc --noEmit
-bun test                          # 249+ tests, ~11s, no tenant or network
+bun test                          # no tenant or network
 claude plugin validate .          # must print Validation passed (warnings ok)
 ```
 
@@ -87,7 +87,8 @@ operator holds that the test suite has no view of:
    valid on `bun test` alone. Follow the private procedure in
    `.claude-code-hermit/compiled/topic-msteams-e2e-runs.md` against a live
    tenant, then append the result — build, date and any failed leg — to that
-   gitignored topic. Both the procedure and run records are private operator
+   gitignored topic. Include: paste an image in a DM and a group chat, and confirm
+   Claude can open both. Both the procedure and run records are private operator
    knowledge. If the operator cannot run it now, say so plainly and let them
    decide whether to ship untested — do not quietly skip it.
 2. **`access.json` schema change** → operators hold a live copy in

@@ -1,7 +1,7 @@
 {
   "name": "msteams",
-  "description": "Microsoft Teams channel for Claude Code: DMs and mention-gated channel messages over the Microsoft Agents SDK, with tenant/sender allowlists and pairing. Manage access via /msteams:access.",
-  "version": "0.0.2",
+  "description": "Microsoft Teams channel for Claude Code: DMs and mention-gated channel messages over the Microsoft Teams SDK, with tenant/sender allowlists and pairing. Manage access via /msteams:access.",
+  "version": "0.0.3",
   "author": {
     "name": "gtapps"
   },
@@ -16,5 +16,11 @@
     "messaging",
     "channel",
     "mcp"
-  ]
+  ],
+  "mcpServers": {
+    "msteams": {
+      "command": "bun",
+      "args": ["run", "--cwd", "${CLAUDE_PLUGIN_ROOT}", "--shell=bun", "--silent", "start"]
+    }
+  }
 }

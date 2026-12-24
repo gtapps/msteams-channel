@@ -30,6 +30,48 @@ export function parseVerdict(text: string): Verdict | undefined {
   }
 }
 
+const DESCRIPTION_CHARS = 200
+const PREVIEW_HEAD_CHARS = 500
+const PREVIEW_TAIL_CHARS = 200
+
+/**
+ * One line, with nothing invisible in it. The fields are written by the model,
+ * possibly while reading hostile content, so a line break or a direction
+ * override must not be able to dress one up as part of our own prompt.
+ */
+function oneLine(value: string): string[] {
+  return [...value.replace(/[\s\p{C}]+/gu, ' ').trim()]
+}
+
+/**
+ * The message an approver sees. A long input keeps its end as well as its start
+ * and says how much is missing: the dangerous half of a command is often last.
+ */
+export function permissionPrompt(p: {
+  requestId: string
+  toolName: string
+  description: string
+  inputPreview: string
+}): string {
+  const description = oneLine(p.description)
+  const input = oneLine(p.inputPreview)
+  const hidden = input.length - PREVIEW_HEAD_CHARS - PREVIEW_TAIL_CHARS
+  const preview =
+    hidden > 0
+      ? `${input.slice(0, PREVIEW_HEAD_CHARS).join('')} [… ${hidden} characters not shown …] ${input.slice(-PREVIEW_TAIL_CHARS).join('')}`
+      : input.join('')
+  return [
+    `🔐 Permission requested: ${oneLine(p.toolName).slice(0, 120).join('')}`,
+    description.length > DESCRIPTION_CHARS
+      ? `Claude says: ${description.slice(0, DESCRIPTION_CHARS).join('')}…`
+      : description.length > 0 && `Claude says: ${description.join('')}`,
+    preview && `Input: ${preview}`,
+    `Reply "y ${p.requestId}" to allow, or "n ${p.requestId}" to deny.`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
 /**
  * Live permission requests awaiting a verdict.
  *

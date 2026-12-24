@@ -23,6 +23,7 @@
 
 import { lookup } from 'dns/promises'
 import { fileTypeOf } from './attach.js'
+import { fetchExact, fileAuthHeaders, type FileTokenGetter } from './file-auth.js'
 import { gate, type Access, type ConversationType } from './gate.js'
 import type { PendingUploadStore } from './pending-uploads.js'
 
@@ -281,6 +282,8 @@ export async function uploadToConsentUrl(p: {
   url: string
   bytes: Buffer
   contentType: string
+  getToken?: FileTokenGetter
+  log?: (line: string) => void
   fetchFn?: typeof fetch
   allowlist?: readonly string[]
   resolveFn?: ResolveFn
@@ -288,14 +291,17 @@ export async function uploadToConsentUrl(p: {
 }): Promise<void> {
   await validateConsentUploadUrl(p.url, { allowlist: p.allowlist, resolveFn: p.resolveFn })
 
-  const headers: Record<string, string> = { 'Content-Type': p.contentType }
+  const headers: Record<string, string> = {
+    'Content-Type': p.contentType,
+    ...(await fileAuthHeaders({ url: p.url, getToken: p.getToken, log: p.log })),
+  }
   if (p.bytes.length > 0) {
     headers['Content-Range'] = `bytes 0-${p.bytes.length - 1}/${p.bytes.length}`
   }
 
   let res: Response
   try {
-    res = await (p.fetchFn ?? fetch)(p.url, {
+    res = await (p.fetchFn ?? fetchExact)(p.url, {
       method: 'PUT',
       headers,
       body: new Uint8Array(p.bytes),

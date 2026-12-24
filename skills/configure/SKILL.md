@@ -58,6 +58,8 @@ Read both state files and give a complete picture:
    set/not-set per key; never echo the secret, and mask the app id beyond its
    first segment. All three are required — the listener does not start without
    them, though MCP still serves so this skill stays reachable.
+   `MSTEAMS_CERTIFICATE_PATH` is optional: say that files in DMs need it from
+   1 March 2027, and point to "Certificate for DM files" in `SETUP.md` if unset.
 
 2. **Access** — read `<STATE_DIR>/access.json` (missing =
    defaults: `dmPolicy: "pairing"`, empty allowlist). Show the DM policy and

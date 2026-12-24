@@ -141,7 +141,7 @@ opaque generated token, not your alias: a tunnel created as `msteams-dev` is
 reachable at something shaped like
 `https://<8-char-token>-3978.<cluster>.devtunnels.ms`. The hostname is stable
 across host restarts as long as the tunnel object is not deleted. Tunnels expire
-after at most 30 days.
+after 30 days without use.
 
 ## Step 4: Register the bot identity
 
@@ -182,6 +182,39 @@ printf 'MSTEAMS_APP_ID=%s\nMSTEAMS_APP_PASSWORD=%s\nMSTEAMS_TENANT_ID=%s\n' \
 chmod 600 "$STATE/.env"
 PW=""
 ```
+
+### Certificate for DM files
+
+Needed to send and receive files in DMs from **1 March 2027**. Microsoft then
+[stops accepting](https://learn.microsoft.com/en-us/microsoftteams/platform/bots/how-to/bots-filesv4)
+file transfers authorized any other way, and a client secret does not count. Keep
+the secret: everything else still uses it. Skip this section if you never
+exchange files in DMs.
+
+**1. Create a certificate and add it to the app registration.** Do not drop
+`--append`: without it the command deletes the client secret.
+
+```bash
+STATE="${MSTEAMS_STATE_DIR:-$HOME/.claude/channels/msteams}"
+umask 077
+openssl req -x509 -newkey rsa:2048 -sha256 -days 365 -nodes \
+  -subj "/CN=msteams-channel" -keyout "$STATE/file-key.pem" -out "$STATE/file-cert.pem"
+az ad app credential reset --id "$APPID" --append --cert "@$STATE/file-cert.pem" -o none
+cat "$STATE/file-key.pem" "$STATE/file-cert.pem" > "$STATE/file-auth.pem"
+rm "$STATE/file-key.pem" "$STATE/file-cert.pem"
+printf 'MSTEAMS_CERTIFICATE_PATH=%s\n' "$STATE/file-auth.pem" >> "$STATE/.env"
+```
+
+`$APPID` is the `MSTEAMS_APP_ID` value in `.env`. Restart the session afterwards.
+The certificate lasts a year; to renew it, repeat these commands without the last
+one.
+
+**2. Install the app package, on or after 15 January 2027.** Files in DMs also
+need a permission that lives in the package, and Teams refuses a package that
+names it before that date. Run `./teams-app/build.sh` then and upload the result,
+as in [Adding the bot to a team or group chat](#adding-the-bot-to-a-team-or-group-chat).
+Everyone who exchanges files with the bot needs the app installed, including people
+who only use the direct link.
 
 Then the resource group and the bot, using the tunnel URL from step 3:
 
@@ -237,9 +270,7 @@ else:
 
 ## Step 6: Enable the channel in Claude Code
 
-Installing the plugin is not enough. Everything below was observed on Claude
-Code v2.1.220; where it contradicts the published channels reference, the
-observed behavior is what is recorded.
+Installing the plugin is not enough.
 
 ### 6a: Install at local scope
 
@@ -278,8 +309,9 @@ same values centrally:
 > another channel already in use.
 
 > **`channelsEnabled: true` is required once the file exists.** With no
-> managed-settings file at all, channels are on by default on Console plans; the
-> moment the file exists and omits the key, every channel is blocked. On Team
+> managed-settings file at all, channels are on by default on Pro, Max, Ultra and
+> Console plans; on Console, the moment the file exists and omits the key, every
+> channel is blocked. On Team
 > and Enterprise plans the key is required unconditionally. The debug log says
 > `channels not enabled by org policy` either way.
 
@@ -289,23 +321,22 @@ same values centrally:
 claude --channels plugin:msteams@msteams-channel
 ```
 
-That is the whole command. Do not add `--plugin-dir`, `--mcp-config`, or
-`--dangerously-load-development-channels`. The `--channels` flag does not appear
-in `claude --help`.
+Do not add `--plugin-dir` or `--mcp-config`. You do not need
+`--dangerously-load-development-channels` either: it is for testing a channel that
+is not on an allowlist. The `--channels` flag does not appear in `claude --help`.
 
-**`--dangerously-load-development-channels` does not work on v2.1.220.** The
-published docs present it as the route for testing an unpublished channel, but
-it never enters the entry into the session's channel list and its documented
-confirmation dialog never appears. Confirmed against Anthropic's own `fakechat`
-server, so it is not specific to this plugin. Use the managed-settings route
-above.
+To approve tool calls from Teams, add `--permission-mode default`. Sessions start in
+auto mode since v2.1.284, and auto mode never asks. See
+[ACCESS.md](ACCESS.md#permission-requests).
 
 ## Adding the bot to a team or group chat
 
-A DM needs none of this. The bot is reachable at
+Text in a DM needs none of this. The bot is reachable at
 `https://teams.microsoft.com/l/chat/0/0?users=28:<app-id>` as soon as Step 5
-finishes, with no app package anywhere. Being added to a team or a group chat is
-different: that installs an app, and an app needs a package.
+finishes, with no app package anywhere. (Files in a DM need the package from
+1 March 2027: see [Certificate for DM files](#certificate-for-dm-files).) Being
+added to a team or a group chat is different: that installs an app, and an app
+needs a package.
 
 ```bash
 ./teams-app/build.sh          # -> teams-app/dist/msteams-channel.zip
@@ -327,22 +358,13 @@ in its UI.
 ## File sending to channels and group chats
 
 Optional, and only for files. Text, inline images (under 4MB) and DM file sends
-work with nothing here.
+work with nothing here. DM files have their own requirement from 1 March 2027:
+[Certificate for DM files](#certificate-for-dm-files).
 
-**DM file sends need nothing beyond Steps 4 and 5.**
-
-Verified against a live tenant on 2026-08-12: a bot registered through Azure Bot
-Service with its Teams channel enabled, reached over its deep link
-(`https://teams.microsoft.com/l/chat/0/0?users=28:<app-id>`) and with no app
-package installed anywhere, posts a FileConsentCard that renders with working
-Accept and Decline actions.
-
-This is worth stating because Microsoft's own bot file documentation presents
-`supportsFiles: true` in an app manifest as the switch for a bot sending files
-in a personal chat. That requirement does not apply on this path, which has no
-manifest to set it in. If you later install an app package for this bot and DM
-file offers start rendering without buttons, that property in its manifest is
-the first thing to check.
+Until that date a bot reached over its deep link can send files in DMs with no app
+package installed (verified against a live tenant on 2026-08-12). If DM file offers
+render without buttons once a package is installed, check that its manifest has
+`supportsFiles: true`, as the one in `teams-app/` does.
 
 Channel and group chat file sends are a different route entirely: they upload
 through Graph to the SharePoint site configured below, so they need that site

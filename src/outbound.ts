@@ -19,6 +19,7 @@
  * data URI that Teams rejects for being too big.
  */
 
+import { toThreadedConversationId, type App } from '@microsoft/teams.apps'
 import { chunkText } from './chunk.js'
 import {
   buildImageAttachment,
@@ -174,6 +175,17 @@ export type DeliveryResult = {
   offered: string[]
   /** Set when delivery stopped partway; `after` counts what already landed. */
   failed?: { after: number; of: number; detail: string }
+}
+
+/**
+ * Posts to a conversation, or to a thread in it.
+ *
+ * Not app.reply(): current SDKs send that to a preview endpoint instead of the
+ * `;messageid=` conversation id this channel was verified against.
+ */
+export function postTo(app: App, conversationId: string, threadId?: string): DeliverParams['post'] {
+  const target = threadId ? toThreadedConversationId(conversationId, threadId) : conversationId
+  return activity => app.send(target, activity as any)
 }
 
 export type DeliverParams = {

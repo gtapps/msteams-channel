@@ -3,6 +3,45 @@
 All notable changes to the msteams channel plugin are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.0.3] - 2026-12-24
+
+### Added
+
+- **attachments: certificate for files in DMs:** from 1 March 2027 Microsoft refuses DM file
+  transfers, in both directions, unless the bot signs in with a certificate. Set
+  `MSTEAMS_CERTIFICATE_PATH` to keep them working.
+- **react: reactions work:** they now go through the Teams bot API, which accepts bots, instead
+  of Microsoft Graph, which does not.
+- **permissions: prompts show the request:** an approval message in Teams now includes Claude's
+  description and the start and end of the command or input, not only the tool name.
+
+### Changed
+
+- **deps: Teams SDK 2.3.1 and MCP SDK 1.32.3:** clears 60 of 61 known advisories in the installed
+  packages. The last one is in `zod` and needs a major version.
+- **teams-app: manifest 1.31:** from 15 January 2027 `build.sh` also adds the permission that DM
+  files need.
+
+### Fixed
+
+- **plugin: opening this repository in Claude Code** no longer tries to start a broken `msteams`
+  server.
+
+### Security
+
+- **security: DM file tokens go to SharePoint only:** the token is requested for the file's own
+  host, dropped if the download redirects elsewhere, and never logged.
+
+### Upgrade Instructions
+
+1. **Restart the session** with `claude --channels plugin:msteams@msteams-channel`.
+2. **Add a certificate before 1 March 2027** if you exchange files in DMs, and set
+   `MSTEAMS_CERTIFICATE_PATH` in `.env`: see "Certificate for DM files" in `SETUP.md`.
+3. **Rebuild and update the Teams app between 15 January and 1 March 2027** with
+   `./teams-app/build.sh`, for the same reason.
+
+**Note:** text, pasted images, and files in channels and group chats need no change.
+
 ## [0.0.2] - 2026-11-12
 
 ### Added
