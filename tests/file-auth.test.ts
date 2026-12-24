@@ -1,6 +1,7 @@
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
 import { createPublicKey, generateKeyPairSync, verify, X509Certificate } from 'crypto'
 import { mkdtempSync, readFileSync, writeFileSync } from 'fs'
+import type { RequestListener } from 'http'
 import { createServer, type Server } from 'https'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -142,19 +143,21 @@ describe('certificateTokenGetter', () => {
 describe('fetchExact', () => {
   type Seen = { method?: string; url?: string; host?: string; auth?: string; body: string }
   let server: Server
+  let otherHost: Server
   let base = ''
   let seen: Seen[] = []
   const tls = process.env.NODE_TLS_REJECT_UNAUTHORIZED
+  // Not `localhost`: it is ::1 on some machines and 127.0.0.1 on others.
+  const urlOf = (s: Server) => `https://127.0.0.1:${(s.address() as { port: number }).port}`
 
   beforeAll(async () => {
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
     const pem = readFileSync(pemPath)
-    server = createServer({ key: pem, cert: pem }, async (req, res) => {
+    const answer: RequestListener = async (req, res) => {
       let body = ''
       for await (const chunk of req) body += chunk
       seen.push({ method: req.method, url: req.url, host: req.headers.host, auth: req.headers.authorization, body })
-      const port = req.headers.host!.split(':')[1]
-      if (req.url === '/away') return void res.writeHead(302, { location: `https://127.0.0.1:${port}/there?a='b'` }).end()
+      if (req.url === '/away') return void res.writeHead(302, { location: `${urlOf(otherHost)}/there?a='b'` }).end()
       if (req.url === '/same') return void res.writeHead(302, { location: "/there?a='b'" }).end()
       const relative = /^\/dir\/from\?to=(.+)$/.exec(req.url!)?.[1]
       if (relative) return void res.writeHead(302, { location: decodeURIComponent(relative) }).end()
@@ -162,12 +165,15 @@ describe('fetchExact', () => {
       if (req.url === '/plain') return void res.writeHead(302, { location: 'http://127.0.0.1/x' }).end()
       if (req.url === '/empty') return void res.writeHead(204).end()
       res.writeHead(201, { 'x-test': 'yes' }).end('hello')
-    })
-    await new Promise<void>(resolve => server.listen(0, 'localhost', resolve))
-    base = `https://localhost:${(server.address() as { port: number }).port}`
+    }
+    server = createServer({ key: pem, cert: pem }, answer)
+    otherHost = createServer({ key: pem, cert: pem }, answer)
+    for (const s of [server, otherHost]) await new Promise<void>(resolve => s.listen(0, '127.0.0.1', resolve))
+    base = urlOf(server)
   })
   afterAll(() => {
     server.close()
+    otherHost.close()
     if (tls === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED
     else process.env.NODE_TLS_REJECT_UNAUTHORIZED = tls
   })
